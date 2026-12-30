@@ -25,6 +25,39 @@ async function loadPreview(type,id){
   };
   return prevCache[k];
 }
+/* "Related" row under the cast on show, movie and preview pages. Kept in memory only. */
+const relCache={},_relTried=new Set();
+// key is the page's own ('s<showId>', 'm<movieId>' or 'p<type><tmdbId>'); getId finds the TMDB id
+async function loadRelated(key,type,getId){
+  try{
+    const id=await getId();if(id===null)return; // lookup failed: try again later
+    if(!id){relCache[key]=[];return}
+    let r=(await tmdbFetch(`/${type}/${id}/recommendations`)).results||[];
+    if(!r.length)r=(await tmdbFetch(`/${type}/${id}/similar`)).results||[];
+    relCache[key]=r.filter(x=>x.id&&x.id!==id&&(x.media_type||type)!=='person').slice(0,15).map(x=>{
+      const tv=(x.media_type||type)==='tv';
+      return {id:x.id,type:tv?'tv':'movie',t:(tv?x.name:x.title)||'',y:_yr(tv?x.first_air_date:x.release_date),
+        r:+x.vote_average||0,img:x.poster_path?`https://image.tmdb.org/t/p/w342${x.poster_path}`:''};
+    });
+  }catch(e){return} // offline or refused: the row stays hidden
+  const el=document.getElementById('related'); // fill just this row, so the page doesn't jump
+  if(el&&el.dataset.k===key)el.innerHTML=relCards(key);
+}
+function relCards(key){
+  const l=relCache[key];if(!l||!l.length)return'';
+  return `<div class="sec" style="margin-top:18px"><h2>Related</h2></div>
+  <div class="row-scroll">${l.map(x=>{
+    const lib=libRouteFor(x.type,x.id,x.t,x.y);
+    return `<a class="pc" href="${lib||`#/preview/${x.type}/${+x.id||0}`}" aria-label="${esc(x.t)}">
+      ${safeUrl(x.img)?`<img loading="lazy" src="${safeSrc(x.img)}" alt="">`:`<div class="ph">${esc(x.t)}</div>`}
+      <span class="pill tag">${x.type==='tv'?'TV':'Film'}${x.r?` ★${x.r.toFixed(1)}`:''}</span>
+      ${lib?'<span class="pill green fav" style="top:auto;bottom:7px;right:7px">✓</span>':''}</a>`}).join('')}</div>`;
+}
+function relatedRow(key,type,getId){
+  if(!S.keys.tmdb)return'';
+  if(!relCache[key]&&!_relTried.has(key)){_relTried.add(key);loadRelated(key,type,getId).then(()=>{if(!relCache[key])setTimeout(()=>_relTried.delete(key),30e3)})}
+  return `<div id="related" data-k="${esc(key)}">${relCards(key)}</div>`;
+}
 let personCache={},bioOpen=false,moreOpen={};
 // TV genre ids for talk shows / news / reality — these flood an actor's credit list
 const JUNK_TV=[10767,10763,10764];
@@ -149,6 +182,7 @@ function vPreview(type,id){
     ${p.trailer?`<a class="cta sub" style="margin-top:10px" href="https://www.youtube.com/watch?v=${encodeURIComponent(p.trailer)}" target="_blank" rel="noopener">▶ Watch trailer</a>`:''}
     ${p.overview?`<div class="set" style="margin-top:16px"><h3>About</h3><p>${esc(p.overview)}</p></div>`:''}
     ${castRow(p.cast)}
+    ${relatedRow('p'+type+id,tv?'tv':'movie',()=>+id)}
     ${dirRow(p.dir)}
     ${collLine(p.coll)}
   </div>`;

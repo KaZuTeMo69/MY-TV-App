@@ -46,6 +46,7 @@ function vMovie(id){
     ${meta?watchBlock('m'+m.id,m.title):''}
     ${meta?.overview?`<div class="set" style="margin-top:16px"><h3>About</h3><p>${esc(meta.overview)}</p></div>`:''}
     ${castRow(meta?.cast)}
+    ${meta?relatedRow('m'+m.id,'movie',()=>movieTmdbId(m)):''}
     ${dirRow(meta?.dir)}
     ${collLine(meta?.coll)}
     ${!S.keys.tmdb?'<div class="set" style="margin-top:16px"><p>Add a free TMDB key in Settings to load poster, rating, genres and synopsis here.</p></div>':''}
