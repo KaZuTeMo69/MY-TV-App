@@ -1,7 +1,13 @@
 /* Watchlog · Shared helpers: escaping, toasts, local-time dates, show/episode state */
 /* ============ helpers ============ */
 const $ = s=>document.querySelector(s);
-const esc = s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// only plain https:// addresses may become a link or image; anything else (javascript:, quotes…) gives ''
+const safeUrl=u=>{u=String(u||'');return /^https:\/\/[^\s"<>\\`]+$/.test(u)?u:''};
+// a URL ready to sit inside src="…" / href="…"
+const safeSrc=u=>esc(safeUrl(u));
+// a URL ready to sit inside CSS url('…') within a style="…" attribute
+const cssUrl=u=>safeUrl(u).replace(/['()]/g,c=>'%'+c.charCodeAt(0).toString(16));
 const toast = m=>{const t=$('#toast');t.textContent=m;t.classList.remove('act');t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2400)};
 // toast with one tappable action, e.g. "S2 E5 ✓ · Also mark 4 earlier"
 function toastAct(m,label,fn){
@@ -15,6 +21,10 @@ function toastAct(m,label,fn){
 const jsa=v=>esc(JSON.stringify(String(v)));
 const epKey=(s,e)=>`${s}-${e}`;
 const watchedCount = id => Object.keys(S.watched[id]||{}).length;
+// aired episodes TVmaze lists for a show, and how many of those you've watched. Watched entries with
+// numbering TVmaze doesn't list (some TV Time imports) are ignored here so progress never overshoots.
+const airedEps = id => (S.tvm[id]?.eps||[]).filter(e=>!epFuture(e));
+const seenAired = id => {const w=S.watched[id]||{};return airedEps(id).filter(e=>w[epKey(e.s,e.e)]).length};
 const lastWatch = id => Object.values(S.watched[id]||{}).reduce((a,x)=>x.d>a?x.d:a,'');
 const fmtMin = m=>{if(!m)return'';const h=Math.floor(m/60);return h>=1?`${h}h ${m%60}m`:`${m}m`};
 const _pad=n=>String(n).padStart(2,'0');
@@ -36,7 +46,8 @@ function showState(sh){
   const tv=S.tvm[sh.id], wc=watchedCount(sh.id);
   if(sh.userStatus==='later') return 'onhold';
   if(sh.userStatus==='plan'&&!wc) return 'plan';
-  if(tv&&tv.eps&&wc>=tv.eps.filter(e=>!epFuture(e)).length&&wc>0){
+  const seen=tv&&tv.eps?seenAired(sh.id):0;
+  if(tv&&tv.eps&&seen>0&&seen>=airedEps(sh.id).length){
     return tv.status==='Ended'?'completed':(nextEp(sh.id)?'watching':'uptodate');
   }
   if(sh.archived) return 'onhold';
@@ -75,17 +86,34 @@ function newEp(id){
   return age>=0&&age<=14?nx:null;
 }
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-function fmtDate(ds){if(!ds)return'';const d=parseDay(String(ds).slice(0,10));if(isNaN(d))return ds;
+function fmtDate(ds){if(!ds)return'';const d=parseDay(String(ds).slice(0,10));if(isNaN(d))return'';
   const days=daysTo(_ymd(d));
   if(days>=0&&days<=7)return inDays(days);
   const s=`${MON[d.getMonth()]} ${d.getDate()}`;
   return d.getFullYear()===new Date().getFullYear()?s:`${s} ${d.getFullYear()}`}
 
-/* ---- your ratings (1–5 stars). Episode ratings are stored by show title, as TV Time exports them ---- */
+/* ---- your ratings (1–5 stars) ----
+   Ratings given in the app are stored by id (episode: sid, movie: '#'+id), so two titles with the
+   same name never share one. TV Time exports ratings by title only; those are used as a fallback. */
+const epRatingOf=(r,id,title)=>r.sid!=null?r.sid===id:r.show===title;
 function epRatingMap(id){
   const t=S.shows[id]?.title,m={};
-  S.epRatings.forEach(r=>{if(r.show===t&&r.v!=null)m[epKey(r.s,r.e)]=r.v});
+  S.epRatings.forEach(r=>{if(r.v!=null&&epRatingOf(r,id,t))m[epKey(r.s,r.e)]=r.v});
   return m;
+}
+const _sharedTitle=(list,x)=>list.some(o=>o.id!==x.id&&o.title===x.title);
+function movieRating(m){
+  const k='#'+m.id;
+  return k in S.movieRatings?S.movieRatings[k]:(S.movieRatings[m.title]??null);
+}
+function setMovieRating(m,v){
+  const k='#'+m.id,shared=_sharedTitle(Object.values(S.movies),m);
+  // a title-keyed rating moves to this movie's own key, unless another movie still uses that title
+  const legacy=S.movieRatings[m.title];
+  if(!shared)delete S.movieRatings[m.title];
+  if(v!=null)S.movieRatings[k]=v;
+  else if(shared&&legacy!=null)S.movieRatings[k]=null; // hide the shared title rating for this movie only
+  else delete S.movieRatings[k];
 }
 const starTxt=v=>v==null?'':'★'+v;
 let _rateCb=null;

@@ -4,7 +4,8 @@ window.rmMovie=async id=>{
   if(!confirm(`Remove "${m.title}" from your library? This cannot be undone (except via backup).`))return;
   delete S.movies[id];
   delete S.prov['m'+id];delete S.tmdbMeta[mkey(m)];delete S.tmdbPosters[mkey(m)];
-  // ratings come from the TV Time export keyed by title, so only drop them if no other movie uses it
+  // its own rating goes; a title-keyed (imported) one only if no other movie uses that title
+  delete S.movieRatings['#'+id];
   if(!Object.values(S.movies).some(x=>x.title===m.title))delete S.movieRatings[m.title];
   await save();toast('Removed');go('list');
 };
@@ -14,21 +15,21 @@ function vMovie(id){
   if(!m)return'<div class="empty">Movie not found.</div>';
   const meta=getMeta(m);
   if(S.keys.tmdb&&(meta===undefined||(meta&&meta.cv!==2))&&!_metaTried.has(m.id)){
-    _metaTried.add(m.id);tmdbMovieMeta(m).then(()=>render(false))}
-  const r=S.movieRatings[m.title];
+    _metaTried.add(m.id);tmdbMovieMeta(m).then(()=>bgRender())}
+  const r=movieRating(m);
   const up=m.releaseDate&&m.releaseDate>=_today();
   const art=meta?.backdrop||meta?.poster||getPoster(m);
   const chips=[
     up?`<span class="pill amber">releases ${fmtDate(m.releaseDate)}</span>`:'',
-    meta?.rating?`<span class="pill gold">★ ${meta.rating}</span>`:'',
-    r!=null?`<span class="pill gold">you: ${starTxt(r)}</span>`:'',
-    (meta?.date||m.releaseDate)?`<span class="pill">${(meta?.date||m.releaseDate).slice(0,4)}</span>`:'',
-    (meta?.runtime||m.runtime)?`<span class="pill">${fmtMin(meta?.runtime||m.runtime)}</span>`:'',
-    m.rewatch?`<span class="pill">watched ×${m.rewatch+1}</span>`:'',
+    meta?.rating?`<span class="pill gold">★ ${esc(meta.rating)}</span>`:'',
+    r!=null?`<span class="pill gold">you: ${esc(starTxt(r))}</span>`:'',
+    (meta?.date||m.releaseDate)?`<span class="pill">${esc(String(meta?.date||m.releaseDate).slice(0,4))}</span>`:'',
+    (meta?.runtime||m.runtime)?`<span class="pill">${fmtMin(+(meta?.runtime||m.runtime)||0)}</span>`:'',
+    m.rewatch?`<span class="pill">watched ×${(+m.rewatch||0)+1}</span>`:'',
     ...(meta?.genres||[]).map(g=>`<span class="pill">${esc(g)}</span>`)
   ].join('');
   return `<div class="dt-hero">
-    ${art?`<img src="${art}">`:`<div style="height:100%;background:var(--card2)"></div>`}
+    ${safeUrl(art)?`<img src="${safeSrc(art)}">`:`<div style="height:100%;background:var(--card2)"></div>`}
     <div class="fade"></div>
     <div class="top"><button class="iconbtn" onclick="history.back()">‹</button>
     <button class="iconbtn" onclick="tgMovieFav(${jsa(id)})">${m.favorite?'★':'☆'}</button></div>
@@ -36,12 +37,12 @@ function vMovie(id){
   </div>
   <div class="dt-body">
     ${m.status==='watched'
-      ?`<button class="cta sub" onclick="tgMovie(${jsa(id)})">Watched ${m.watchDate?fmtDate(m.watchDate):''} ✓ · tap to undo</button>
+      ?`<button class="cta sub" onclick="tgMovie(${jsa(id)})">Watched ${m.watchDate?esc(fmtDate(m.watchDate)):''} ✓ · tap to undo</button>
         <button class="cta sub" style="margin-top:10px" onclick="rewatchMovie(${jsa(id)})">↻ Watched it again</button>
-        ${(m.history||[]).length?`<p class="hist">Earlier: ${m.history.map(d=>fmtDate(d)).join(' · ')}</p>`:''}
+        ${(m.history||[]).length?`<p class="hist">Earlier: ${esc(m.history.map(d=>fmtDate(d)).join(' · '))}</p>`:''}
         <div class="myrate"><span>Your rating</span><div class="stars">${[1,2,3,4,5].map(n=>`<button class="${r>=n?'on':''}" onclick="rateMovie(${jsa(id)},${n})" aria-label="${n} star${n>1?'s':''}">★</button>`).join('')}</div></div>`
       :`<button class="cta" onclick="tgMovie(${jsa(id)})">Mark as watched</button>`}
-    ${meta?.trailer?`<a class="cta sub" style="margin-top:10px" href="https://www.youtube.com/watch?v=${meta.trailer}" target="_blank" rel="noopener">▶ Watch trailer</a>`:''}
+    ${meta?.trailer?`<a class="cta sub" style="margin-top:10px" href="https://www.youtube.com/watch?v=${encodeURIComponent(meta.trailer)}" target="_blank" rel="noopener">▶ Watch trailer</a>`:''}
     ${meta?watchBlock('m'+m.id,m.title):''}
     ${meta?.overview?`<div class="set" style="margin-top:16px"><h3>About</h3><p>${esc(meta.overview)}</p></div>`:''}
     ${castRow(meta?.cast)}
@@ -76,6 +77,6 @@ window.rewatchMovie=async id=>{
 // tapping the current star value again clears the rating
 window.rateMovie=async(id,n)=>{
   const m=S.movies[id];if(!m)return;
-  if(S.movieRatings[m.title]===n)delete S.movieRatings[m.title];else S.movieRatings[m.title]=n;
+  setMovieRating(m,movieRating(m)===n?null:n);
   await saveOne('movieRatings');render(false);
 };

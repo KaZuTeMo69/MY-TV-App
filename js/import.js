@@ -1,4 +1,100 @@
 /* Watchlog · TV Time zip import, JSON backup import/export, merge vs replace */
+/* ---- everything imported is checked and tidied before it reaches the library ----
+   Files can be old, hand-edited or not ours at all, so only known fields of the right type are kept. */
+const BAD_KEYS=new Set(['__proto__','constructor','prototype']);
+const ID_RE=/^[\w-]{1,80}$/;
+const _str=(v,max=300)=>v==null?'':String(v).slice(0,max);
+const _int=(v,d=0)=>{const n=parseInt(v,10);return isNaN(n)?d:n};
+const _num=v=>{if(v==null||v==='')return null;const n=+v;return isNaN(n)?null:n};
+const _day=v=>/^\d{4}-\d{2}-\d{2}/.test(v||'')?String(v).slice(0,10):null;
+const _isObj=o=>!!o&&typeof o==='object';
+// [key,value] pairs of an object (or of an array of {id,…}), minus keys that could tamper with objects
+const _ent=o=>!_isObj(o)?[]:(Array.isArray(o)?o.map((x,i)=>[String(x?.id??i),x]):Object.entries(o))
+  .filter(([k])=>!BAD_KEYS.has(k));
+// short stable code for a title, so every title gets its own id, even with no Latin letters in it
+function _h36(t){let h=0x811c9dc5;for(const c of String(t)){h^=c.codePointAt(0);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)}
+function xid(title){
+  const slug=String(title).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40);
+  return `x_${slug?slug+'_':''}${_h36(title)}`;
+}
+function cleanTvm(t){
+  if(!_isObj(t)||!(+t.mid>0))return null;
+  const o={mid:+t.mid,img:safeUrl(t.img),imgBig:safeUrl(t.imgBig),status:_str(t.status,30),
+    premiered:/^\d{4}$/.test(t.premiered||'')?t.premiered:'',
+    genres:(Array.isArray(t.genres)?t.genres:[]).map(g=>_str(g,40)).slice(0,3),
+    network:_str(t.network,80),rating:_num(t.rating),runtime:_num(t.runtime),summary:_str(t.summary,400)};
+  if(Array.isArray(t.eps)){
+    o.eps=t.eps.filter(_isObj).map(e=>({s:_int(e.s),e:_int(e.e),name:_str(e.name,200),air:_day(e.air)||'',img:safeUrl(e.img)}));
+    o.epsAt=_num(t.epsAt)||0;
+  }
+  if(typeof t.trailer==='string')o.trailer=/^[\w-]{0,40}$/.test(t.trailer)?t.trailer:'';
+  if(t.tmdbv===2&&+t.tmdbId>=0){o.tmdbId=+t.tmdbId;o.tmdbv=2}
+  if(Array.isArray(t.cast)){
+    o.cast=t.cast.filter(_isObj).slice(0,14).map(c=>({n:_str(c.n,100),c:_str(c.c,100),...(+c.pid>0?{pid:+c.pid}:{}),img:safeUrl(c.img)}));
+    if(t.castv===2)o.castv=2;
+  }
+  return o;
+}
+function cleanPrefs(p){
+  if(!_isObj(p))return undefined;
+  const o={};
+  if(typeof p.name==='string')o.name=p.name.trim().slice(0,30);
+  if(REGIONS.some(r=>r[0]===p.region))o.region=p.region;
+  if(Array.isArray(p.services))o.services=p.services.filter(x=>typeof x==='string').map(x=>x.slice(0,40)).slice(0,40);
+  if(p.listView==='grid'||p.listView==='list')o.listView=p.listView;
+  if(_isObj(p.linkPick)){o.linkPick={};for(const [k,v] of _ent(p.linkPick))if(typeof v==='string')o.linkPick[_str(k,40)]=_str(v,20)}
+  for(const k of ['lastBackup','backupSnooze']){const d=_day(p[k]);if(d)o[k]=d}
+  return o;
+}
+function cleanLib(inc){
+  const idMap={},shows={};
+  for(const [k,sh] of _ent(inc.shows)){
+    if(!_isObj(sh))continue;
+    const title=_str(sh.title).trim()||'Untitled';
+    let id=_str(sh.id??k,200).trim();
+    if(!ID_RE.test(id))id=xid(title+'|'+id); // odd ids get a safe one; their episodes follow below
+    idMap[k]=id;
+    shows[id]={id,title,followed:!!sh.followed,favorite:!!sh.favorite,
+      userStatus:['plan','later'].includes(sh.userStatus)?sh.userStatus:null,
+      addedAt:sh.addedAt?_str(sh.addedAt,40):null,archived:!!sh.archived};
+  }
+  const sidOf=k=>idMap[k]??(ID_RE.test(k)?k:null);
+  const watched={};
+  for(const [k,eps] of _ent(inc.watched)){
+    const sid=sidOf(k);if(!sid)continue;
+    const w={};
+    for(const [ek,x] of _ent(eps))if(/^\d{1,4}-\d{1,5}$/.test(ek)&&_isObj(x))w[ek]={d:_str(x.d,40),n:Math.max(1,_int(x.n,1))};
+    if(Object.keys(w).length)watched[sid]=w;
+  }
+  const movies={};
+  for(const [k,m] of _ent(inc.movies)){
+    if(!_isObj(m))continue;
+    const id=_str(m.id??k,200).trim();if(!id||BAD_KEYS.has(id))continue;
+    const o={id,title:_str(m.title).trim()||'Untitled',status:m.status==='watched'?'watched':'watchlist',
+      watchDate:_day(m.watchDate),releaseDate:_day(m.releaseDate),runtime:_num(m.runtime),rewatch:Math.max(0,_int(m.rewatch,0))};
+    if(m.favorite)o.favorite=true;
+    if(+m.tmdbId>0)o.tmdbId=+m.tmdbId;
+    if(Array.isArray(m.history))o.history=m.history.map(_day).filter(Boolean);
+    movies[id]=o;
+  }
+  const epRatings=(Array.isArray(inc.epRatings)?inc.epRatings:[]).filter(_isObj).map(r=>{
+    const o={show:_str(r.show).trim(),s:_int(r.s),e:_int(r.e),v:_num(r.v)};
+    if(r.sid!=null){const sid=sidOf(String(r.sid));if(sid)o.sid=sid}
+    return o;
+  }).filter(r=>r.show||r.sid);
+  const movieRatings={};
+  for(const [k,v] of _ent(inc.movieRatings))movieRatings[_str(k)]=_num(v);
+  let tvm;
+  if(_isObj(inc.tvm)){
+    tvm={};
+    for(const [k,t] of _ent(inc.tvm)){
+      if(k.startsWith('miss_')){if(ID_RE.test(k))tvm[k]=1;continue}
+      const key=sidOf(k),c=key&&cleanTvm(t);
+      if(c)tvm[key]=c;
+    }
+  }
+  return {shows,watched,movies,epRatings,movieRatings,tvm,prefs:cleanPrefs(inc.prefs)};
+}
 /* ============ GDPR zip importer ============ */
 async function importZip(file){
   toast('Reading archive…');
@@ -18,7 +114,12 @@ async function importZip(file){
   v2.forEach(r=>{
     const sn=(r.series_name||'').trim();if(!sn||r.season_number===''||r.episode_number==='')return;
     let sid=(r.s_id||'').trim()||n2i[sn];
-    if(!sid){sid='x_'+sn.toLowerCase().replace(/\W+/g,'_');put(sid,sn);n2i[sn]=sid}
+    if(!sid){
+      // reuse the id an earlier import gave this title, so importing again doesn't duplicate it
+      const legacy='x_'+sn.toLowerCase().replace(/\W+/g,'_');
+      sid=S.shows[legacy]?.title===sn?legacy:xid(sn);
+      put(sid,sn);n2i[sn]=sid;
+    }
     const k=epKey(+r.season_number,+r.episode_number);
     watched[sid]=watched[sid]||{};
     const ex=watched[sid][k];
@@ -49,7 +150,8 @@ function importMode(){
   if(confirm('Replace your whole library with this file? Anything not in the file will be lost.'))return'replace';
   return null;
 }
-async function applyImport(inc,verb){
+async function applyImport(raw,verb){
+  const inc=cleanLib(raw);
   const mode=importMode();
   if(!mode){toast('Import cancelled');return}
   if(mode==='replace'){
@@ -77,21 +179,20 @@ function mergeLib(inc){
   }
   for(const m of Object.values(inc.movies||{})){
     const t=m.title.toLowerCase(),y=_yr(m.releaseDate);
-    const ex=S.movies[m.id]||Object.values(S.movies).find(x=>x.title.toLowerCase()===t&&(!y||!x.releaseDate||_yr(x.releaseDate)===y));
+    const ex=S.movies[m.id]||Object.values(S.movies).find(x=>String(x.title||'').toLowerCase()===t&&(!y||!x.releaseDate||_yr(x.releaseDate)===y));
     if(!ex){S.movies[m.id]=m;continue}
     if(ex.status!=='watched'&&m.status==='watched')Object.assign(ex,{status:'watched',watchDate:m.watchDate,rewatch:m.rewatch||0});
     ex.favorite=ex.favorite||m.favorite;
   }
-  const seen=new Set(S.epRatings.map(r=>`${r.show}|${r.s}|${r.e}`));
-  (inc.epRatings||[]).forEach(r=>{if(!seen.has(`${r.show}|${r.s}|${r.e}`))S.epRatings.push(r)});
+  const rk=r=>`${r.sid??r.show}|${r.s}|${r.e}`,seen=new Set(S.epRatings.map(rk));
+  (inc.epRatings||[]).forEach(r=>{if(!seen.has(rk(r)))S.epRatings.push(r)});
   S.movieRatings={...(inc.movieRatings||{}),...S.movieRatings};
   for(const [k,v] of Object.entries(inc.tvm||{}))if(!S.tvm[k])S.tvm[k]=v;
 }
 async function importJSON(file){
-  const j=JSON.parse(await file.text());
-  if(!j.shows){toast('Not a valid backup file');return}
-  if(Array.isArray(j.shows)){const o={};j.shows.forEach(s=>o[s.id]=s);j.shows=o}
-  if(Array.isArray(j.movies)){const o={};j.movies.forEach(m=>o[m.id]=m);j.movies=o}
+  let j;
+  try{j=JSON.parse(await file.text())}catch(e){toast('Not a valid backup file');return}
+  if(!_isObj(j)||!_isObj(j.shows)){toast('Not a valid backup file');return}
   await applyImport({shows:j.shows,watched:j.watched||{},movies:j.movies||{},epRatings:j.epRatings||[],
     movieRatings:j.movieRatings||{},tvm:j.tvm,prefs:j.prefs},'Loaded');
 }
@@ -106,6 +207,7 @@ async function exportJSON(){
     catch(e){if(e.name==='AbortError')return;toast('Could not share the backup');return}
   }else{
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30e3);
   }
   S.prefs.lastBackup=_today();S.prefs.backupSnooze='';await saveOne('prefs');
   toast('Backup saved');render(false);

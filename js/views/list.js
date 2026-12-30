@@ -57,15 +57,15 @@ function vList(){
     const key=it=>it._t==='m'?(it.releaseDate||'9999'):(upcomingEp(it.id)?.air||'9999');
     items.sort((a,b)=>key(a).localeCompare(key(b)));
   }else{
-    const key=it=>it._t==='s'?lastWatch(it.id):(it.watchDate||it.addedAt||'');
-    items.sort((a,b)=>key(b).localeCompare(key(a))||(a.title.localeCompare(b.title)));
+    const key=it=>String(it._t==='s'?lastWatch(it.id):(it.watchDate||it.addedAt||''));
+    items.sort((a,b)=>key(b).localeCompare(key(a))||String(a.title||'').localeCompare(String(b.title||'')));
   }
   const statOpts=USTAT.filter(([k])=>{
     if(LQ.seg==='movies'&&['watching','uptodate','later'].includes(k))return false;
     return true;
   });
   const grid=S.prefs.listView!=='list';
-  const provLogo=n=>{for(const it of libItems()){const p=itemProv(it).find(x=>x.n===n&&x.l);if(p)return p.l}return''};
+  const provLogo=n=>{for(const it of libItems()){const p=itemProv(it).find(x=>x.n===n&&safeUrl(x.l));if(p)return p.l}return''};
   return `<header class="hdr"><div class="name">My List</div>
     ${segSlider(LQ.seg,'setSeg')}
     <div style="display:flex;gap:8px;flex:0 0 auto">
@@ -86,7 +86,7 @@ function vList(){
       ${genres.map(g=>`<option value="${esc(g)}" ${LQ.genre===g?'selected':''}>${esc(g)}</option>`).join('')}
     </select>
   </div>
-  ${LQ.screen!=='all'&&provLogo(LQ.screen)?`<div style="display:flex;align-items:center;gap:8px;margin:2px 2px 10px;font-size:12px;color:var(--tx2)"><img src="${provLogo(LQ.screen)}" style="width:22px;height:22px;border-radius:6px">${esc(LQ.screen)} · ${items.length} titles</div>`:''}
+  ${LQ.screen!=='all'&&provLogo(LQ.screen)?`<div style="display:flex;align-items:center;gap:8px;margin:2px 2px 10px;font-size:12px;color:var(--tx2)"><img src="${safeSrc(provLogo(LQ.screen))}" style="width:22px;height:22px;border-radius:6px">${esc(LQ.screen)} · ${items.length} titles</div>`:''}
   ${grid?`<div class="grid">${items.map(it=>it._t==='s'?posterCard(it):movieCard(it)).join('')||'<div class="empty">Nothing matches these filters.</div>'}</div>`
     :(items.map(it=>it._t==='s'?showRow(it):movieRow(it)).join('')||'<div class="empty">Nothing matches these filters.</div>')}`;
 }

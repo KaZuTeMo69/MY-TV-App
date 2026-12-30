@@ -75,17 +75,20 @@ function credSection(title,list,key){
   if(!list.length)return'';
   const open=moreOpen[key],shown=open?list:list.slice(0,CRED_SHOWN);
   return `<div class="sec" style="margin-top:18px"><h2>${title}</h2><span class="all">${list.length}</span></div>
-  ${shown.map(c=>`<a class="crd" href="#/preview/${c.type}/${c.id}">
-    <div class="cp">${c.img?`<img loading="lazy" src="${c.img}">`:(c.type==='tv'?'📺':'🎬')}</div>
+  ${shown.map(c=>{
+    // titles you already have open your own page, marked ✓; the rest open a preview
+    const lib=libRouteFor(c.type,c.id,c.t,c.y);
+    return `<a class="crd" href="${lib||`#/preview/${c.type==='tv'?'tv':'movie'}/${+c.id||0}`}">
+    <div class="cp">${safeUrl(c.img)?`<img loading="lazy" src="${safeSrc(c.img)}">`:(c.type==='tv'?'📺':'🎬')}</div>
     <div class="ct"><b>${esc(c.t)}</b><span>${esc(c.sub||(c.type==='tv'?'TV':'Film'))}</span></div>
-    <span class="cy">${c.y||''}</span></a>`).join('')}
-  ${!open&&list.length>CRED_SHOWN?`<button class="cta sub" onclick="moreOpen['${key}']=true;render(false)">Show ${list.length-CRED_SHOWN} more</button>`:''}`;
+    <span class="cy">${lib?'<b class="inlib" aria-label="In My List">✓</b> ':''}${esc(c.y)}</span></a>`}).join('')}
+  ${!open&&list.length>CRED_SHOWN?`<button class="cta sub" onclick="moreOpen[${jsa(key)}]=true;render(false)">Show ${list.length-CRED_SHOWN} more</button>`:''}`;
 }
 function vPerson(pid,mode){
   const p=personCache[pid];
   if(!p){
-    loadPerson(pid).then(()=>render(false))
-      .catch(()=>{$('#app').innerHTML='<div class="empty">Could not load this person.</div>'});
+    loadPerson(pid).then(()=>bgRender())
+      .catch(()=>{if(route().r==='person')$('#app').innerHTML='<div class="empty">Could not load this person.</div>'});
     return'<div class="empty">Loading…</div>';
   }
   const age=ageFrom(p.born,p.died);
@@ -95,20 +98,20 @@ function vPerson(pid,mode){
     p.place||''
   ].filter(Boolean).map(f=>`<div>${esc(f)}</div>`).join('');
   const soc=[
-    p.ig?`<a href="https://instagram.com/${p.ig}" target="_blank" rel="noopener">Instagram</a>`:'',
-    p.tw?`<a href="https://x.com/${p.tw}" target="_blank" rel="noopener">X</a>`:'',
-    p.imdb?`<a href="https://www.imdb.com/name/${p.imdb}/" target="_blank" rel="noopener">IMDb</a>`:''
+    p.ig?`<a href="https://instagram.com/${encodeURIComponent(p.ig)}" target="_blank" rel="noopener">Instagram</a>`:'',
+    p.tw?`<a href="https://x.com/${encodeURIComponent(p.tw)}" target="_blank" rel="noopener">X</a>`:'',
+    p.imdb?`<a href="https://www.imdb.com/name/${encodeURIComponent(p.imdb)}/" target="_blank" rel="noopener">IMDb</a>`:''
   ].filter(Boolean).join('');
   const long=p.bio.length>420;
   const bio=p.bio?`<div class="set" style="margin-top:18px"><h3>About</h3>
     <div class="bio">${esc(bioOpen||!long?p.bio:p.bio.slice(0,420).trim()+'…')}</div>
     ${long?`<div class="biotg" onclick="bioOpen=!bioOpen;render(false)">${bioOpen?'Show less':'Read more'}</div>`:''}</div>`:'';
-  const acting=credSection('Acting',p.acting,pid+'a');
-  const directed=credSection('Directed',p.directed,pid+'d');
+  const acting=credSection('Acting',p.acting,(+pid||0)+'a');
+  const directed=credSection('Directed',p.directed,(+pid||0)+'d');
   return `<header class="hdr" style="display:flex;align-items:center;gap:10px">
     <button class="iconbtn" onclick="history.back()">‹</button></header>
   <div class="phdr">
-    <div class="pimg">${p.img?`<img src="${p.img}">`:'👤'}</div>
+    <div class="pimg">${safeUrl(p.img)?`<img src="${safeSrc(p.img)}">`:'👤'}</div>
     <div class="pmeta"><h1>${esc(p.name)}</h1>
       <div class="pfacts">${facts||'<div>No details on file.</div>'}</div>
       ${soc?`<div class="soc">${soc}</div>`:''}</div>
@@ -119,27 +122,30 @@ function vPerson(pid,mode){
 }
 function vPreview(type,id){
   const p=prevCache[type+id];
-  if(!p){loadPreview(type,id).then(()=>render(false)).catch(()=>{$('#app').innerHTML='<div class="empty">Could not load this title.</div>'});
+  if(!p){loadPreview(type,id).then(()=>bgRender()).catch(()=>{if(route().r==='preview')$('#app').innerHTML='<div class="empty">Could not load this title.</div>'});
     return'<div class="empty">Loading…</div>'}
   const tv=type==='tv';
+  // already in My List for sure (same TMDB id, or same title and year): show your own page instead
+  const lib=libRouteFor(type,id,p.title,p.year);
+  if(lib){setTimeout(()=>{if(route().r==='preview')location.replace(lib)},0);return'<div class="empty">Opening…</div>'}
   const inLib=tv?findLibShow(id,p.title,p.year):findLibMovie(id,p.title,p.year);
   const chips=[
-    p.rating?`<span class="pill gold">★ ${p.rating}</span>`:'',
-    p.year?`<span class="pill">${p.year}</span>`:'',
+    p.rating?`<span class="pill gold">★ ${esc(p.rating)}</span>`:'',
+    p.year?`<span class="pill">${esc(p.year)}</span>`:'',
     p.seasons?`<span class="pill">${p.seasons} season${p.seasons>1?'s':''}</span>`:'',
     p.runtime?`<span class="pill">${fmtMin(p.runtime)}</span>`:'',
     ...p.genres.map(g=>`<span class="pill">${esc(g)}</span>`)
   ].join('');
   return `<div class="dt-hero">
-    ${p.backdrop||p.poster?`<img src="${p.backdrop||p.poster}">`:`<div style="height:100%;background:var(--card2)"></div>`}
+    ${safeUrl(p.backdrop||p.poster)?`<img src="${safeSrc(p.backdrop||p.poster)}">`:`<div style="height:100%;background:var(--card2)"></div>`}
     <div class="fade"></div>
     <div class="top"><button class="iconbtn" onclick="history.back()">‹</button><span></span></div>
     <div class="dt-title"><h1>${esc(p.title)}</h1><div class="meta">${chips}</div></div>
   </div>
   <div class="dt-body">
-    ${inLib?`<button class="cta sub" onclick="prevOpenLib('${type}',${id})">Open in My List ✓</button>`
-      :`<button class="cta" onclick="prevAdd('${type}',${id})">+ Add to My List</button>`}
-    ${p.trailer?`<a class="cta sub" style="margin-top:10px" href="https://www.youtube.com/watch?v=${p.trailer}" target="_blank" rel="noopener">▶ Watch trailer</a>`:''}
+    ${inLib?`<button class="cta sub" onclick="prevOpenLib(${jsa(type)},${+id||0})">Open in My List ✓</button>`
+      :`<button class="cta" onclick="prevAdd(${jsa(type)},${+id||0})">+ Add to My List</button>`}
+    ${p.trailer?`<a class="cta sub" style="margin-top:10px" href="https://www.youtube.com/watch?v=${encodeURIComponent(p.trailer)}" target="_blank" rel="noopener">▶ Watch trailer</a>`:''}
     ${p.overview?`<div class="set" style="margin-top:16px"><h3>About</h3><p>${esc(p.overview)}</p></div>`:''}
     ${castRow(p.cast)}
     ${dirRow(p.dir)}
@@ -154,9 +160,9 @@ window.prevOpenLib=(type,id)=>{
   const p=prevCache[type+id];if(!p)return;
   if(type==='movie'){
     const m=findLibMovie(id,p.title,p.year);
-    if(m)location.hash='#/movie/'+encodeURIComponent(m.id);
+    if(m)location.replace('#/movie/'+encodeURIComponent(m.id));
   }else{
     const s=findLibShow(id,p.title,p.year);
-    if(s)location.hash='#/show/'+s.id;
+    if(s)location.replace('#/show/'+encodeURIComponent(s.id));
   }
 };

@@ -44,7 +44,7 @@ async function tvTrailer(id){
     }
     tv.trailer=key;
   }catch(e){return}
-  await saveOne('tvm');render(false);
+  await saveOne('tvm');bgRender();
 }
 const _epBusy=new Set();
 // returns TRUE only when fresh data was actually fetched, so callers can re-render
@@ -92,13 +92,13 @@ async function backgroundMatch(force){
       }catch(e){break}
     }
     if(res) S.tvm[ids[i]]=res; else S.tvm['miss_'+ids[i]]=1;
-    if(i%6===0){await saveOne('tvm'); render(false);}
+    if(i%6===0){await saveOne('tvm'); bgRender();}
     bar.style.transform=`scaleX(${(i+1)/ids.length})`;
     await new Promise(r=>setTimeout(r,520));
   }
   await saveOne('tvm');
   bar.style.transform='scaleX(0)';
-  matching=false; render(false);
+  matching=false; bgRender();
   if(ids.length) toast('Artwork & show data updated');
   // prefetch episode lists (needed for progress %, next-up and countdowns)
   // normal run: only shows with no episode list yet.
@@ -109,11 +109,11 @@ async function backgroundMatch(force){
     .sort((a,b)=>lastWatch(b.id).localeCompare(lastWatch(a.id)));
   for(let i=0;i<act.length;i++){
     await ensureEpisodes(act[i].id,force);
-    if(i%10===0)render(false);
+    if(i%10===0)bgRender();
     await new Promise(r=>setTimeout(r,520));
   }
   if(force)toast(`Refreshed ${act.length} show${act.length===1?'':'s'}`);
-  render(false);
+  bgRender();
 }
 
 const PROV_ALIAS=[[/ (standard |basic )?with ads$/i,''],[/ amazon channel$/i,''],[/ apple tv channel$/i,''],[/^amazon (prime )?video$/i,'Prime Video'],[/^prime video.*/i,'Prime Video'],[/^netflix.*/i,'Netflix'],[/^disney plus$/i,'Disney+'],[/^apple tv\+?$/i,'Apple TV+'],[/^apple tv$/i,'Apple TV+'],[/^osn\+?.*/i,'OSN+'],[/^shahid.*/i,'Shahid'],[/^starzplay.*/i,'STARZPLAY'],[/^hbo max$/i,'HBO Max'],[/^watch ?it.*/i,'Watch It'],[/^yango.*/i,'Yango Play']];
@@ -199,14 +199,14 @@ async function providerMatch(){
     const ms=Object.values(S.movies).filter(m=>getMeta(m)===undefined);
     for(let i=0;i<ms.length;i++){
       await tmdbMovieMeta(ms[i]);
-      if(i%12===0)render(false);
+      if(i%12===0)bgRender();
       await new Promise(r=>setTimeout(r,130));
     }
     // movies whose providers are missing or in the old single-region format
     const mp=Object.values(S.movies).filter(m=>provFor('m'+m.id)===null&&getMeta(m)?.tmdbId);
     for(let i=0;i<mp.length;i++){
       try{S.prov['m'+mp[i].id]=provPick(await tmdbFetch(`/movie/${getMeta(mp[i]).tmdbId}/watch/providers`))}catch(e){}
-      if(i%10===0){await saveOne('prov');render(false)}
+      if(i%10===0){await saveOne('prov');bgRender()}
       await new Promise(r=>setTimeout(r,130));
     }
     // shows: resolve tmdb id + providers
@@ -218,12 +218,12 @@ async function providerMatch(){
         if(tid)S.prov['s'+sh.id]=provPick(await tmdbFetch(`/tv/${tid}/watch/providers`));
         else if(tid===0)S.prov['s'+sh.id]={v:2,r:{}};
       }catch(e){}
-      if(i%10===0){await saveOne('prov');await saveOne('tvm');render(false)}
+      if(i%10===0){await saveOne('prov');await saveOne('tvm');bgRender()}
       await new Promise(r=>setTimeout(r,150));
     }
     await saveOne('prov');await saveOne('tvm');await saveOne('movies');
   }catch(e){}
-  provRunning=false;render(false);
+  provRunning=false;bgRender();
 }
 
 /* TVmaze cast for shows */
@@ -251,7 +251,7 @@ async function showCast(id){
     }catch(e){}
   }
   if(tv.cast===undefined)tv.cast=[];
-  await saveOne('tvm');render(false);
+  await saveOne('tvm');bgRender();
 }
 
 const _metaTried=new Set();

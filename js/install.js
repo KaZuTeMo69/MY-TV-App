@@ -4,7 +4,7 @@ const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platfor
 let _installPrompt=null; // Android/desktop Chrome hands us this when the app can be installed
 window.addEventListener('beforeinstallprompt',e=>{
   e.preventDefault();_installPrompt=e;
-  if(route().r==='gear')render(false);
+  if(route().r==='gear')bgRender();
 });
 window.addEventListener('appinstalled',()=>{_installPrompt=null;toast('Watchlog installed ✓')});
 window.installApp=async()=>{

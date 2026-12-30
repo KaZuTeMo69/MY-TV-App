@@ -4,12 +4,12 @@ async function vShow(id){
   const sh=S.shows[id];
   if(!sh)return'<div class="empty">Show not found.</div>';
   const tv=S.tvm[id];
-  if(tv){ensureEpisodes(id).then(fresh=>fresh&&render(false))}
+  if(tv){ensureEpisodes(id).then(fresh=>fresh&&bgRender())}
   if(tv&&tv.trailer===undefined&&S.keys.tmdb){tvTrailer(id)}
   if(tv&&tv.castv!==2&&!_castTried.has(id)){_castTried.add(id);showCast(id)}
   const rmap=epRatingMap(id);
-  const w=S.watched[id]||{},wc=Object.keys(w).length;
-  const eps=tv?.eps||[],aired=eps.filter(e=>!epFuture(e)),tot=aired.length;
+  const w=S.watched[id]||{},J=jsa(id);
+  const eps=tv?.eps||[],aired=eps.filter(e=>!epFuture(e)),tot=aired.length,seen=seenAired(id);
   const nx=nextEp(id);
   const seasons={};eps.forEach(e=>{(seasons[e.s]=seasons[e.s]||[]).push(e)});
   if(openSeason===null){openSeason=nx?nx.s:(aired.length?aired[aired.length-1].s:null)}
@@ -18,27 +18,27 @@ async function vShow(id){
   const chips=[
     nw?`<span class="pill green">NEW · S${nw.s} E${nw.e} · aired ${agoDays(nw.air)}</span>`:'',
     up?`<span class="pill amber">next: S${up.s} E${up.e} · ${fmtDate(up.air)}</span>`:'',
-    tv?.rating?`<span class="pill gold">★ ${tv.rating}</span>`:'',
-    tv?.status?`<span class="pill ${tv.status==='Ended'?'red':tv.status==='Running'?'green':''}">${tv.status}${tv.premiered?` · ${tv.premiered}`:''}</span>`:'',
+    tv?.rating?`<span class="pill gold">★ ${esc(tv.rating)}</span>`:'',
+    tv?.status?`<span class="pill ${tv.status==='Ended'?'red':tv.status==='Running'?'green':''}">${esc(tv.status)}${tv.premiered?` · ${esc(tv.premiered)}`:''}</span>`:'',
     tv?.network?`<span class="pill">${esc(tv.network)}</span>`:'',
     ...(tv?.genres||[]).map(g=>`<span class="pill">${esc(g)}</span>`)
   ].join('');
   return `<div class="dt-hero">
-    ${tv?.imgBig?`<img src="${tv.imgBig}">`:`<div style="height:100%;background:var(--card2)"></div>`}
+    ${safeUrl(tv?.imgBig)?`<img src="${safeSrc(tv.imgBig)}">`:`<div style="height:100%;background:var(--card2)"></div>`}
     <div class="fade"></div>
     <div class="top"><button class="iconbtn" onclick="history.back()">‹</button>
-    <button class="iconbtn" onclick="toggleFav('${id}')">${sh.favorite?'★':'☆'}</button></div>
+    <button class="iconbtn" onclick="toggleFav(${J})">${sh.favorite?'★':'☆'}</button></div>
     <div class="dt-title"><h1>${esc(sh.title)}</h1><div class="meta">${chips}</div></div>
   </div>
   <div class="dt-body">
-    ${tot?`<div class="progress"><span>${wc}/${tot} eps</span><div class="bar"><i style="width:${Math.min(100,wc/tot*100)}%"></i></div><span>${Math.round(wc/tot*100)}%</span></div>`:''}
-    ${nx?`<button class="cta" onclick="markNext('${id}')">Mark S${nx.s} E${nx.e} watched${nx.name?` · ${esc(nx.name).slice(0,26)}`:''}</button>`
+    ${tot?`<div class="progress"><span>${seen}/${tot} eps</span><div class="bar"><i style="width:${Math.min(100,seen/tot*100)}%"></i></div><span>${Math.round(seen/tot*100)}%</span></div>`:''}
+    ${nx?`<button class="cta" onclick="markNext(${J})">Mark S${esc(nx.s)} E${esc(nx.e)} watched${nx.name?` · ${esc(String(nx.name).slice(0,26))}`:''}</button>`
       :tv&&!tv.eps?'<button class="cta" disabled>Loading episodes…</button>'
-      :tot&&wc>=tot?`<button class="cta sub" disabled>All caught up ✓</button>`:''}
-    ${tv?.trailer?`<a class="cta sub" style="margin-top:10px" href="https://www.youtube.com/watch?v=${tv.trailer}" target="_blank" rel="noopener">▶ Watch trailer</a>`:''}
+      :tot&&seen>=tot?`<button class="cta sub" disabled>All caught up ✓</button>`:''}
+    ${tv?.trailer?`<a class="cta sub" style="margin-top:10px" href="https://www.youtube.com/watch?v=${encodeURIComponent(tv.trailer)}" target="_blank" rel="noopener">▶ Watch trailer</a>`:''}
     ${tv?watchBlock('s'+id,sh.title):''}
     <div style="height:18px"></div>
-    ${Object.keys(seasons).sort((a,b)=>a-b).map(sn=>{
+    ${Object.keys(seasons).map(Number).filter(n=>!isNaN(n)).sort((a,b)=>a-b).map(sn=>{
       const se=seasons[sn],seen=se.filter(e=>w[epKey(e.s,e.e)]).length;
       const open=+sn===+openSeason;
       return `<div class="season"><button class="sh" style="width:100%" onclick="tgSeason(${sn})">
@@ -46,23 +46,24 @@ async function vShow(id){
         ${open?`<div class="eps">${(()=>{
           const av=se.filter(e=>!epFuture(e)),left=av.filter(e=>!w[epKey(e.s,e.e)]).length;
           if(!av.length)return'';
-          return left?`<button class="smark" onclick="markSeason('${id}',${sn},true)">✓ Mark ${left===av.length?'season':`${left} remaining`} watched</button>`
-            :`<button class="smark" onclick="markSeason('${id}',${sn},false)">Unmark season</button>`})()}${se.map(e=>{
+          return left?`<button class="smark" onclick="markSeason(${J},${sn},true)">✓ Mark ${left===av.length?'season':`${left} remaining`} watched</button>`
+            :`<button class="smark" onclick="markSeason(${J},${sn},false)">Unmark season</button>`})()}${se.map(e=>{
           const k=epKey(e.s,e.e),ww=w[k];
           const efut=epFuture(e);
-          return `<div class="ep ${ww?'seen':''}" ${efut?'':`onclick="tgEp('${id}',${e.s},${e.e})"`}>
-            <div class="th">${e.img?`<img loading="lazy" src="${e.img}" onerror="thFail(this)">`
-              :tv?.img?`<div class="th-fb" style="--fb:url('${tv.img}')"><img loading="lazy" src="${tv.img}" onerror="thFail(this)"></div>`
+          const es=+e.s||0,ee=+e.e||0;
+          return `<div class="ep ${ww?'seen':''}" ${efut?'':`onclick="tgEp(${J},${es},${ee})"`}>
+            <div class="th">${safeUrl(e.img)?`<img loading="lazy" src="${safeSrc(e.img)}" onerror="thFail(this)">`
+              :safeUrl(tv?.img)?`<div class="th-fb" style="--fb:url('${esc(cssUrl(tv.img))}')"><img loading="lazy" src="${safeSrc(tv.img)}" onerror="thFail(this)"></div>`
               :'<div class=\'th-ph\'>▭</div>'}</div>
-            <span class="num">E${e.e}</span><span class="nm">${esc(e.name)||''}</span>
-            ${ww&&ww.n>1?`<span class="rw">×${ww.n}</span>`:''}
-            ${ww?`<button class="erate ${rmap[k]!=null?'on':''}" onclick="event.stopPropagation();rateEp('${id}',${e.s},${e.e})" aria-label="Rate episode">${rmap[k]!=null?starTxt(rmap[k]):'☆'}</button>`:''}
+            <span class="num">E${ee}</span><span class="nm">${esc(e.name)}</span>
+            ${ww&&ww.n>1?`<span class="rw">×${+ww.n||1}</span>`:''}
+            ${ww?`<button class="erate ${rmap[k]!=null?'on':''}" onclick="event.stopPropagation();rateEp(${J},${es},${ee})" aria-label="Rate episode">${rmap[k]!=null?esc(starTxt(rmap[k])):'☆'}</button>`:''}
             ${efut?`<span class="epdate">${fmtDate(e.air)}</span>`:'<span class="check">✓</span>'}</div>`}).join('')}</div>`:''}
       </div>`}).join('')||(tv?'<div class="empty">Episode list loading…</div>':'<div class="empty">No online match yet for this title.<br>Artwork and episodes appear once matching finishes.</div>')}
     ${tv?.summary?`<div class="set" style="margin-top:14px"><h3>About</h3><p>${esc(tv.summary)}…</p></div>`:''}
     ${castRow(tv?.cast)}
-    <button class="btn" style="width:100%;margin-top:16px" onclick="tgLater('${id}')">${showState(sh)==='onhold'?'▶ Resume watching':'⏸ Watch later'}</button>
-    <button class="btn danger" style="width:100%;margin-top:10px" onclick="rmShow('${id}')">Remove from library</button>
+    <button class="btn" style="width:100%;margin-top:16px" onclick="tgLater(${J})">${showState(sh)==='onhold'?'▶ Resume watching':'⏸ Watch later'}</button>
+    <button class="btn danger" style="width:100%;margin-top:10px" onclick="rmShow(${J})">Remove from library</button>
   </div>`;
 }
 window.thFail=el=>{const th=el.closest('.th');if(th)th.innerHTML='<div class="th-ph">▭</div>'};
@@ -105,7 +106,8 @@ window.markNext=async id=>{
   const nx=nextEp(id);if(!nx)return;
   S.watched[id]=S.watched[id]||{};
   S.watched[id][epKey(nx.s,nx.e)]={d:_stamp(),n:1};
-  await saveOne('watched');toast(`S${nx.s} E${nx.e} ✓`);render(false);
+  const resumed=await resumeIfLater(id);
+  await saveOne('watched');toast(`S${nx.s} E${nx.e} ✓${resumed?' · resumed watching':''}`);render(false);
 };
 window.toggleFav=async id=>{S.shows[id].favorite=!S.shows[id].favorite;await saveOne('shows');render(false)};
 window.tgLater=async id=>{
@@ -120,15 +122,17 @@ window.rmShow=async id=>{
   if(!confirm(`Remove "${sh.title}"${wc?` and its ${wc} watched episodes`:''} from your library? This cannot be undone (except via backup).`))return;
   delete S.shows[id];delete S.watched[id];delete S.tvm[id];
   delete S.tvm['miss_'+id];delete S.prov['s'+id];
-  S.epRatings=S.epRatings.filter(r=>r.show!==sh.title);
+  // ratings saved for this show go; title-only (imported) ones stay if another show has the same name
+  const keepTitle=_sharedTitle(Object.values(S.shows),sh);
+  S.epRatings=S.epRatings.filter(r=>r.sid!=null?r.sid!==id:(keepTitle||r.show!==sh.title));
   await save();toast('Removed');go('list');
 };
 window.rateEp=(id,s,e)=>{
   const sh=S.shows[id];if(!sh)return;
   const cur=epRatingMap(id)[epKey(s,e)]??null;
   openRate(`S${s} E${e}`,cur,async v=>{
-    S.epRatings=S.epRatings.filter(r=>!(r.show===sh.title&&r.s===s&&r.e===e));
-    if(v!=null)S.epRatings.push({show:sh.title,s,e,v});
+    S.epRatings=S.epRatings.filter(r=>!(epRatingOf(r,id,sh.title)&&r.s===s&&r.e===e));
+    if(v!=null)S.epRatings.push({sid:id,show:sh.title,s,e,v});
     await saveOne('epRatings');render(false);
   });
 };

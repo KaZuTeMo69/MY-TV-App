@@ -1,19 +1,20 @@
 /* Watchlog service worker: lets the installed app open without internet.
    Bump VERSION on every release (same number as APP_VERSION / ?v= in index.html). */
-const VERSION='3.3';
+const VERSION='3.4';
 const SHELL='watchlog-shell';   // the app's own files + the CDN libraries and font
 const IMG='watchlog-img';       // posters and stills, capped at IMG_MAX entries
 const IMG_MAX=400;
+const NAV_WAIT=4000;            // ms to wait for the network before opening the saved page
 const IMG_HOSTS=['image.tmdb.org','static.tvmaze.com'];
-const CDN_HOSTS=['cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'];
+const CDN_HOSTS=['fonts.googleapis.com','fonts.gstatic.com']; // JSZip/PapaParse now ship in js/lib
 
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   // drop the previous release's files (their ?v= no longer matches)
   const c=await caches.open(SHELL);
   for(const req of await c.keys()){
-    const v=new URL(req.url).searchParams.get('v');
-    if(v&&v!==VERSION)await c.delete(req);
+    const u=new URL(req.url),v=u.searchParams.get('v');
+    if((v&&v!==VERSION)||u.hostname==='cdnjs.cloudflare.com')await c.delete(req);
   }
   await self.clients.claim();
 })()));
@@ -61,12 +62,21 @@ self.addEventListener('fetch',e=>{
   const url=new URL(req.url);
   // update checks (index.html?check=…) must reach GitHub, never a cached copy, and are never stored
   if(req.cache==='no-store'||url.searchParams.has('check'))return;
-  // the page itself: always try the network first so updates arrive, fall back offline
+  // the page itself: try the network first so updates arrive. On a weak signal, wait at most
+  // NAV_WAIT for it, then open the saved copy; the network answer still refreshes the cache.
   if(req.mode==='navigate'){
+    const key=url.origin+url.pathname;
+    const net=fetch(req).then(r=>{
+      if(r.ok){const cl=r.clone();e.waitUntil(caches.open(SHELL).then(c=>c.put(key,cl)).catch(()=>{}))}
+      return r;
+    });
+    e.waitUntil(net.then(()=>{},()=>{}));
     e.respondWith((async()=>{
       const c=await caches.open(SHELL);
-      try{const r=await fetch(req);c.put(url.origin+url.pathname,r.clone());return r}
-      catch(err){return (await c.match(url.origin+url.pathname))||(await c.match(new URL('./',location).href))||Response.error()}
+      const saved=(await c.match(key))||(await c.match(new URL('./',location).href));
+      if(!saved)return net.catch(()=>Response.error());
+      const r=await Promise.race([net.catch(()=>null),new Promise(res=>setTimeout(()=>res(null),NAV_WAIT))]);
+      return r&&r.ok?r:saved;
     })());
     return;
   }

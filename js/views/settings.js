@@ -45,7 +45,15 @@ function vSettings(){
   </div>
   <p style="font-size:11px;color:var(--tx3);text-align:center;padding:8px 0 20px">Watchlog ${window.APP_VERSION} · your data lives only on this device · back up often</p>`;
 }
-window.setKey=async(k,v)=>{S.keys[k]=v.trim();await saveOne('keys');if(k==='tmdb'&&v.trim()){toast('Fetching movie data…');providerMatch()}};
+window.setKey=async(k,v)=>{
+  S.keys[k]=v.trim();await saveOne('keys');
+  if(k!=='tmdb'||!S.keys.tmdb)return;
+  suggCache={};suggErr=false;
+  // try the key once, so a typo is caught now instead of everything quietly failing later
+  try{await tmdbFetch('/configuration');toast('TMDB key works ✓ · fetching movie data…');providerMatch()}
+  catch(e){toast(e.message==='tmdb 401'?"TMDB didn't accept this key — check it and paste it again"
+    :"Couldn't reach TMDB right now · the key is saved and will be used once you're online")}
+};
 window.setName=async v=>{S.prefs.name=v.trim().slice(0,30);await saveOne('prefs');toast('Saved')};
 window.setRegion=async c=>{S.prefs.region=c;await saveOne('prefs');render(false)};
 window.tgService=async n=>{

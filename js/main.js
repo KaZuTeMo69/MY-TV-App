@@ -31,7 +31,11 @@ function migrate(){
   }
 }
 (async()=>{
-  await DB.open();
+  try{await DB.open()}
+  catch(e){ // e.g. private browsing or storage turned off: say so instead of showing a blank page
+    $('#app').innerHTML='<div class="empty"><div class="big">⚠</div>Storage is unavailable, so Watchlog can\'t open your library.<br>Private browsing, or storage blocked for this site, can cause this.</div>';
+    return;
+  }
   for(const k of ['shows','watched','movies','epRatings','movieRatings','tvm','keys','tmdbPosters','prefs','tmdbMeta','prov']){
     const v=await DB.get(k);if(v)S[k]=v;
   }

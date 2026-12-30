@@ -22,15 +22,15 @@ function vHome(){
   ];
   const favs=favItems.slice(0,12);
   const hero=active.slice(0,10).map(s=>{
-    const tv=S.tvm[s.id],nx=nextEp(s.id),up=upcomingEp(s.id),nw=newEp(s.id),wc=watchedCount(s.id);
-    const tot=tv?.eps?tv.eps.filter(e=>!epFuture(e)).length:0;
+    const tv=S.tvm[s.id],nx=nextEp(s.id),up=upcomingEp(s.id),nw=newEp(s.id);
+    const tot=tv?.eps?airedEps(s.id).length:0,seen=tot?seenAired(s.id):0;
     const wl=S.keys.tmdb?watchList('s'+s.id):null,w0=wl?.items[0],wu=w0&&watchUrl(w0.n,s.title,wl.link);
-    return `<a class="hcard" href="#/show/${s.id}">
-      ${wu?`<button class="hwatch" onclick="event.preventDefault();event.stopPropagation();copyTitle(${jsa(s.title)});window.open(${jsa(wu)},'_blank','noopener')" aria-label="Watch on ${esc(w0.n)}">${w0.l?`<img src="${esc(w0.l)}" alt="">`:''}▶</button>`:''}
-      ${tv?.img?`<img loading="lazy" src="${tv.imgBig||tv.img}">`:`<div class="ph">${esc(s.title)}</div>`}
+    return `<a class="hcard" href="#/show/${encodeURIComponent(s.id)}">
+      ${wu?`<button class="hwatch" onclick="event.preventDefault();event.stopPropagation();copyTitle(${jsa(s.title)});window.open(${jsa(wu)},'_blank','noopener')" aria-label="Watch on ${esc(w0.n)}">${safeUrl(w0.l)?`<img src="${safeSrc(w0.l)}" alt="">`:''}▶</button>`:''}
+      ${safeUrl(tv?.img)?`<img loading="lazy" src="${safeSrc(safeUrl(tv.imgBig)||tv.img)}">`:`<div class="ph">${esc(s.title)}</div>`}
       <div class="ov"><div class="t">${esc(s.title)}</div>
       <div class="nx">${nw?`<span style="color:var(--green);font-weight:700">NEW</span> · S${nw.s} E${nw.e} · aired ${agoDays(nw.air)}`:nx?`next · S${nx.s} E${nx.e}`:(up?`new ep ${fmtDate(up.air)}`:tot?'':'&nbsp;')}</div>
-      ${tot?`<div class="bar"><i style="width:${Math.min(100,wc/tot*100)}%"></i></div>`:''}</div></a>`;
+      ${tot?`<div class="bar"><i style="width:${Math.min(100,seen/tot*100)}%"></i></div>`:''}</div></a>`;
   }).join('');
   return `<header class="hdr"><div><div class="hi">Hello,</div><div class="name" onclick="${S.prefs.name?'':"go('gear')"}">${S.prefs.name?esc(S.prefs.name):'there'}</div></div>
     <div class="badge link" onclick="go('stats')" role="button" aria-label="Open stats">${nNew?`<b style="color:var(--green)">${nNew} new</b> · `:''}<b>${eps}</b> eps · <b>${mv}</b> films ›</div></header>
@@ -41,8 +41,8 @@ function vHome(){
   ${upcoming.length?`<div class="sec"><h2>Upcoming</h2></div>
   <div class="row-scroll">${upcoming.map(s=>{
     const up=upcomingEp(s.id),tv=S.tvm[s.id];
-    return `<a class="pc" href="#/show/${s.id}">
-      ${tv?.img?`<img loading="lazy" src="${tv.img}">`:`<div class="ph">${esc(s.title)}</div>`}
+    return `<a class="pc" href="#/show/${encodeURIComponent(s.id)}">
+      ${safeUrl(tv?.img)?`<img loading="lazy" src="${safeSrc(tv.img)}">`:`<div class="ph">${esc(s.title)}</div>`}
       <span class="pill amber tag">${fmtDate(up.air)}</span></a>`}).join('')}</div>`:''}
   <div class="sec"><h2>Recently watched</h2></div>
   <div class="row-scroll">${recent.map(posterCard).join('')||'<div class="empty">—</div>'}</div>
