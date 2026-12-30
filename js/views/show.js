@@ -62,6 +62,7 @@ async function vShow(id){
       </div>`}).join('')||(tv?'<div class="empty">Episode list loading…</div>':'<div class="empty">No online match yet for this title.<br>Artwork and episodes appear once matching finishes.</div>')}
     ${tv?.summary?`<div class="set" style="margin-top:14px"><h3>About</h3><p>${esc(tv.summary)}…</p></div>`:''}
     ${castRow(tv?.cast)}
+    ${tv?relatedRow('s'+id,'tv',()=>showTmdbId(id)):''}
     <button class="btn" style="width:100%;margin-top:16px" onclick="tgLater(${J})">${showState(sh)==='onhold'?'▶ Resume watching':'⏸ Watch later'}</button>
     <button class="btn danger" style="width:100%;margin-top:10px" onclick="rmShow(${J})">Remove from library</button>
   </div>`;

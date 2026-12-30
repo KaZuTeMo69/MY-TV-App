@@ -141,21 +141,22 @@ function vColl(key){
 }
 
 /* ---- Search → Sagas ---- */
-function collRow(key,name,ix){
-  const c=S.colls[key],p=c&&collProgress(c,ix);
-  return `<a class="crd" href="#/${key[0]==='u'?'universe':'collection'}/${key.slice(1)}">
-    <div class="cp">${safeUrl(c?.img)?`<img loading="lazy" src="${safeSrc(c.img)}" alt="">`:'🎞'}</div>
-    <div class="ct"><b>${esc(c?.name||name)}</b><span>${p?`${p.n} of ${p.m} watched`:_collFailed.has(key)?'Couldn\'t load':'Loading…'}</span></div>
-    <span class="cy">${p&&p.m?Math.round(p.n/p.m*100)+'%':''}</span></a>`;
+// poster card like the other Search modes; the name stays on it, since a universe has no poster of its own
+function collCard(key,name,ix){
+  const c=S.colls[key],p=c&&collProgress(c,ix),t=c?.name||name,all=p&&p.m>0&&p.n===p.m;
+  return `<a class="pc saga" href="#/${key[0]==='u'?'universe':'collection'}/${key.slice(1)}">
+    ${safeUrl(c?.img)?`<img loading="lazy" src="${safeSrc(c.img)}" alt="">`:''}
+    <span class="pill ${all?'green':'gold'} tag">${p?`${all?'✓ ':''}${p.n}/${p.m}`:_collFailed.has(key)?'Couldn\'t load':'Loading…'}</span>
+    <div class="ov"><b>${esc(t)}</b>${p&&p.m?`<div class="bar"><i style="width:${p.n/p.m*100}%"></i></div>`:''}</div></a>`;
 }
 function collList(){
   if(!S.keys.tmdb)return'<div class="empty">Add your TMDB key in Settings to see collections.</div>';
   const ix=libIndex(),done=k=>{const c=S.colls[k];if(!c?.parts.length)return 0;const p=collProgress(c,ix);return p.n/p.m};
   const mine=[...libColls()].map(([k,n])=>({k,n,d:done(k)})).sort((a,b)=>b.d-a.d||a.n.localeCompare(b.n));
   const unis=UNIVERSES.filter(u=>S.colls['u'+u.slug]?.parts.length!==0);
-  return `<div class="sec"><h2>Universes</h2></div>${unis.map(u=>collRow('u'+u.slug,u.name,ix)).join('')}
+  return `<div class="sec"><h2>Universes</h2></div><div class="grid">${unis.map(u=>collCard('u'+u.slug,u.name,ix)).join('')}</div>
   <div class="sec" style="margin-top:18px"><h2>Your collections</h2></div>
-  ${mine.map(x=>collRow(x.k,x.n,ix)).join('')||'<div class="empty">Collections your movies belong to will show here.</div>'}`;
+  ${mine.length?`<div class="grid">${mine.map(x=>collCard(x.k,x.n,ix)).join('')}</div>`:'<div class="empty">Collections your movies belong to will show here.</div>'}`;
 }
 const loadCollList=()=>collMatch([...UNIVERSES.map(u=>'u'+u.slug),...libColls().keys()],()=>{if(srchSeg==='colls')paintSugg()});
 window.goColls=()=>{srchSeg='colls';srchQ='';srchRes=[];location.hash='#/search'};

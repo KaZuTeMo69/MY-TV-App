@@ -66,8 +66,9 @@ main('collections',async(browser,server)=>{
 
   await page.click('.sec:has-text("Continue the saga") .all');
   await page.waitForFunction(()=>!_collRun&&S.colls['uultraman'],null,{timeout:20000});await sleep(100);
-  const li=await page.evaluate(()=>[...document.querySelectorAll('#srchres .crd')].map(a=>a.getAttribute('href')+' '+a.querySelector('.ct span').textContent));
-  check('Sagas lists universes with progress',li.includes('#/universe/mcu 2 of 3 watched')&&li.includes('#/universe/monsterverse 0 of 1 watched'),li);
+  const li=await page.evaluate(()=>[...document.querySelectorAll('#srchres .grid .pc')].map(a=>a.getAttribute('href')+' '+a.querySelector('.tag').textContent));
+  check('Sagas lists universes with progress',li.includes('#/universe/mcu 2/3')&&li.includes('#/universe/monsterverse 0/1'),li);
+  check('Sagas cards show the name',(await page.textContent('#srchres a[href="#/universe/mcu"]')).includes('Marvel Cinematic Universe'));
   check('universes TMDB has no keyword for are left out',li.filter(x=>x.startsWith('#/universe')).length===2,li);
   check('Sagas lists all your collections',li.filter(x=>x.startsWith('#/collection')).length===4,li);
   check('filters are hidden, four modes, four nav tabs',await page.evaluate(()=>getComputedStyle(document.querySelector('#srchfilters')).display==='none'
