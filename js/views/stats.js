@@ -46,8 +46,8 @@ function rankList(title,rows,unit){
   if(!rows.length)return'';
   const max=rows[0].v;
   return `<div class="set"><h3>${title}</h3>${rows.map(r=>`
-    <${r.href?`a href="${r.href}"`:'div'} class="rank">
-      <div class="rank-t"><span>${esc(r.l)}</span><b>${r.v}${unit?` ${unit}`:''}</b></div>
+    <${r.href?`a href="${esc(r.href)}"`:'div'} class="rank">
+      <div class="rank-t"><span>${esc(r.l)}</span><b>${esc(r.v)}${unit?` ${unit}`:''}</b></div>
       <div class="rank-bar"><i style="width:${Math.max(2,r.v/max*100)}%"></i></div>
     </${r.href?'a':'div'}>`).join('')}</div>`;
 }
@@ -86,16 +86,16 @@ function vStats(){
     const p=itemProv({...S.shows[x.sid],_t:'s'})[0];if(p)bySvc[p.n]=(bySvc[p.n]||0)+x.n;
   });
   M.forEach(x=>(getMeta(x.m)?.genres||[]).forEach(g=>{g=normGenre(g);byGenre[g]=(byGenre[g]||0)+1}));
-  const topShows=topN(byShow,5).filter(([id])=>S.shows[id]).map(([id,v])=>({l:S.shows[id].title,v,href:`#/show/${id}`}));
+  const topShows=topN(byShow,5).filter(([id])=>S.shows[id]).map(([id,v])=>({l:S.shows[id].title,v,href:`#/show/${encodeURIComponent(id)}`}));
   const topGenres=topN(byGenre,6).map(([l,v])=>({l,v}));
   const topSvc=topN(bySvc,5).map(([l,v])=>({l,v}));
 
   // ratings you've given (all time; ratings carry no date)
-  const er=S.epRatings.filter(r=>r.v!=null),mr=Object.values(S.movieRatings).filter(v=>v!=null);
+  const er=S.epRatings.filter(r=>r.v!=null),mr=Object.values(S.movies).map(movieRating).filter(v=>v!=null);
   const avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'–';
   const bestMovies=[...new Map(M.map(x=>[x.m.id,x.m])).values()]
-    .filter(m=>S.movieRatings[m.title]!=null).sort((a,b)=>S.movieRatings[b.title]-S.movieRatings[a.title]).slice(0,5)
-    .map(m=>({l:m.title,v:S.movieRatings[m.title],href:'#/movie/'+encodeURIComponent(m.id)}));
+    .filter(m=>movieRating(m)!=null).sort((a,b)=>movieRating(b)-movieRating(a)).slice(0,5)
+    .map(m=>({l:m.title,v:movieRating(m),href:'#/movie/'+encodeURIComponent(m.id)}));
 
   return `<header class="hdr" style="justify-content:flex-start;gap:10px">
     <button class="iconbtn" onclick="history.back()" aria-label="Back">‹</button><div class="name">Stats</div></header>

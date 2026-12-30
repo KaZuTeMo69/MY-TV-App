@@ -51,7 +51,7 @@ document.addEventListener('visibilitychange',()=>{
 const PTR_TRIGGER=70;  // px the page must move (after damping) to trigger a refresh
 const PTR_HOLD=56;     // px the page stays down while refreshing
 const PTR_MIN_SPIN=700;// ms the spinner stays visible, so a fast refresh is still noticeable
-let _ptrY=null,_ptrD=0,_ptrBusy=false;
+let _ptrY=null,_ptrX=0,_ptrD=0,_ptrBusy=false;
 function ptrEl(){
   let el=$('#ptr');
   if(!el){
@@ -75,11 +75,14 @@ function ptrShow(d,{spin=false,animate=false}={}){
 }
 document.addEventListener('touchstart',e=>{
   _ptrY=(!_ptrBusy&&route().r==='home'&&window.scrollY<=0&&e.touches.length===1)?e.touches[0].clientY:null;_ptrD=0;
+  if(_ptrY!==null)_ptrX=e.touches[0].clientX;
 },{passive:true});
 // not passive: preventDefault stops iOS bouncing the page while we move it ourselves
 document.addEventListener('touchmove',e=>{
   if(_ptrY===null)return;
-  const dy=e.touches[0].clientY-_ptrY;
+  const dy=e.touches[0].clientY-_ptrY,dx=Math.abs(e.touches[0].clientX-_ptrX);
+  // a sideways swipe (e.g. the Watch next row) is left to scroll; only a mostly-downward drag pulls
+  if(!_ptrD&&dx>dy){_ptrY=null;return}
   if(dy<=0||window.scrollY>0){if(_ptrD)ptrShow(0);_ptrD=0;return}
   if(e.cancelable)e.preventDefault();
   _ptrD=Math.min(dy*.5,120);ptrShow(_ptrD);
@@ -87,7 +90,8 @@ document.addEventListener('touchmove',e=>{
 const ptrEnd=()=>{
   if(_ptrY===null)return;
   _ptrY=null;
-  if(_ptrD>=PTR_TRIGGER)pullRefresh();else if(_ptrD)ptrShow(0,{animate:true});
+  if(_ptrD>=PTR_TRIGGER)pullRefresh();
+  else if(_ptrD){ptrShow(0,{animate:true});setTimeout(()=>{if(_bgPending&&!_ptrBusy)bgRender()},300)}
   _ptrD=0;
 };
 document.addEventListener('touchend',ptrEnd);
@@ -107,6 +111,6 @@ async function pullRefresh(){
     await new Promise(r=>setTimeout(r,Math.max(0,PTR_MIN_SPIN-(Date.now()-t0))));
     ptrShow(0,{animate:true});
     // re-render once the page has eased back, so the content doesn't jump mid-animation
-    setTimeout(()=>{_ptrBusy=false;if(msg){render(false);toast(msg)}},300);
+    setTimeout(()=>{_ptrBusy=false;if(msg){render(false);toast(msg)}else if(_bgPending)bgRender()},300);
   }
 }

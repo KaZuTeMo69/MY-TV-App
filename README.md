@@ -21,9 +21,11 @@ js/views/*.js         one file per screen (home, list, show, movie, search, pers
                       plus common.js for shared cards and rows
 js/router.js          hash router and render loop
 js/main.js            startup: load data, migrations, background jobs
+js/lib/               JSZip and PapaParse (used by the TV Time import), kept here instead of a CDN
 sw.js                 service worker: keeps the app's files so it opens offline
 manifest.webmanifest  app name, colours and icons for "Add to Home Screen"
 icons/                app icons
+tests/                automated checks (not loaded by the app); see tests/README.md
 ```
 
 The scripts are plain `<script>` files (not ES modules) loaded in the order listed in
@@ -53,5 +55,8 @@ GitHub Pages serves the repository root. When releasing, bump the version in thr
 phones pick up the new files instead of cached ones:
 
 1. `APP_VERSION` in `index.html`
-2. the `?v=` on every stylesheet/script link in `index.html`
+2. the `?v=` on every stylesheet/script link in `index.html` (not the `js/lib/` files: their
+   names already carry their version)
 3. `VERSION` at the top of `sw.js`
+
+Before releasing, run the tests: `node tests/run-all.js` (setup in `tests/README.md`).

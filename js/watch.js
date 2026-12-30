@@ -36,7 +36,7 @@ function watchList(key){
 }
 function watchUrl(n,title,link){
   const o=watchPick(n);
-  return o[0]==='tmdb'?(link||''):o[2](encodeURIComponent(title));
+  return o[0]==='tmdb'?safeUrl(link):o[2](encodeURIComponent(title));
 }
 const _provTried=new Set();
 async function ensureProv(key){
@@ -54,7 +54,7 @@ async function ensureProv(key){
       path=`/movie/${tid}/watch/providers`;
     }
     if(path)S.prov[key]=provPick(await tmdbFetch(path));
-    await saveOne('prov');await saveOne('tvm');render(false);
+    await saveOne('prov');await saveOne('tvm');bgRender();
   }catch(e){}
 }
 function watchBlock(key,title){
@@ -69,7 +69,7 @@ function watchBlock(key,title){
     const anyMine=wl.items.some(x=>x.mine);
     body=(myServices().length&&!anyMine?`<p class="wnote">Not on your services in ${name}. Also on:</p>`:'')
       +`<div class="wrow">${wl.items.map(x=>{const u=watchUrl(x.n,title,wl.link);
-        return u?`<a class="wbtn ${x.mine?'mine':''}" href="${esc(u)}" target="_blank" rel="noopener" onclick="copyTitle(${jsa(title)})">${x.l?`<img src="${esc(x.l)}" alt="">`:''}▶ ${esc(x.n)}</a>`:''}).join('')}</div>`
+        return u?`<a class="wbtn ${x.mine?'mine':''}" href="${esc(u)}" target="_blank" rel="noopener" onclick="copyTitle(${jsa(title)})">${safeUrl(x.l)?`<img src="${safeSrc(x.l)}" alt="">`:''}▶ ${esc(x.n)}</a>`:''}).join('')}</div>`
       +(wl.items.some(x=>watchPick(x.n)[0]==='home')?'<p class="wnote" style="margin-top:8px">Tapping a service copies the title — paste it into the app\'s search.</p>':'');
   }
   return `<div class="sec" style="margin-top:18px"><h2>Where to watch</h2>

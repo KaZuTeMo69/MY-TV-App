@@ -15,11 +15,24 @@ const DB = {
     const t = DB.db.transaction('kv').objectStore('kv').get(k);
     t.onsuccess=()=>res(t.result); t.onerror=()=>res(null);
   })},
+  // resolves true once the write is really stored (transaction complete), false if it failed
   set(k,v){return new Promise(res=>{
-    const t = DB.db.transaction('kv','readwrite').objectStore('kv').put(v,k);
-    t.onsuccess=()=>res(); t.onerror=()=>res();
+    try{
+      const tx=DB.db.transaction('kv','readwrite');
+      tx.objectStore('kv').put(v,k);
+      tx.oncomplete=()=>res(true);
+      tx.onerror=tx.onabort=()=>{saveFailed(tx.error);res(false)};
+    }catch(e){saveFailed(e);res(false)}
   })}
 };
+// a failed save (usually storage full) is shown once a minute at most, with a way to back up
+let _saveWarnAt=0;
+function saveFailed(err){
+  console.error('Watchlog: save failed',err);
+  if(Date.now()-_saveWarnAt<60e3)return;
+  _saveWarnAt=Date.now();
+  try{toastAct("Couldn't save — storage may be full.",'Back up',()=>exportJSON())}catch(e){}
+}
 
 /* ============ state ============ */
 let S = {
