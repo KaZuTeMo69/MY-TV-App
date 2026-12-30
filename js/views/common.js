@@ -44,10 +44,10 @@ function showRow(sh){
   </a>`;
 }
 
-function segSlider(cur,setter){
-  const opts=[['all','All'],['shows','Shows'],['movies','Movies']];
+function segSlider(cur,setter,extra=[]){
+  const opts=[['all','All'],['shows','Shows'],['movies','Movies'],...extra];
   const idx=opts.findIndex(o=>o[0]===cur);
-  return `<div class="seg"><div class="thumb" style="transform:translateX(${idx*100}%)"></div>
+  return `<div class="seg"><div class="thumb" style="width:calc((100% - 8px)/${opts.length});transform:translateX(${idx*100}%)"></div>
     ${opts.map(([k,l])=>`<button class="${cur===k?'on':''}" onclick="${setter}('${k}')">${l}</button>`).join('')}</div>`;
 }
 

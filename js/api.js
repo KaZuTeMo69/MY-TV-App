@@ -202,6 +202,15 @@ async function providerMatch(){
       if(i%12===0)bgRender();
       await new Promise(r=>setTimeout(r,130));
     }
+    // films cached before collections existed: one small request each, once, to learn their collection
+    const mc=Object.values(S.movies).filter(m=>{const x=getMeta(m);return x&&x.cv===2&&x.tmdbId});
+    for(let i=0;i<mc.length;i++){
+      const x=getMeta(mc[i]);
+      try{x.coll=collOf(await tmdbFetch(`/movie/${x.tmdbId}`));x.cv=3}catch(e){if(e.message==='tmdb 401')break}
+      if(i%25===24)await saveOne('tmdbMeta');
+      await new Promise(r=>setTimeout(r,130));
+    }
+    if(mc.length)await saveOne('tmdbMeta');
     // movies whose providers are missing or in the old single-region format
     const mp=Object.values(S.movies).filter(m=>provFor('m'+m.id)===null&&getMeta(m)?.tmdbId);
     for(let i=0;i<mp.length;i++){
@@ -224,6 +233,8 @@ async function providerMatch(){
     await saveOne('prov');await saveOne('tvm');await saveOne('movies');
   }catch(e){}
   provRunning=false;bgRender();
+  // then the collections themselves, for progress and the Home row
+  collMatch([...libColls().keys()],()=>{if(route().r==='home')bgRender()});
 }
 
 /* TVmaze cast for shows */
@@ -263,9 +274,9 @@ const movieTmdbId=m=>m.tmdbId||(String(m.id).startsWith('tmdb_')?+String(m.id).s
 async function tmdbMovieMeta(m){
   if(!S.keys.tmdb)return null;
   const have=getMeta(m);
-  // cv:2 adds person ids and directors; older cached entries get upgraded lazily.
+  // cv:2 added person ids and directors, cv:3 the collection a film belongs to; older cached entries get upgraded lazily.
   // null means "searched and found nothing" — don't keep retrying those.
-  if(have!==undefined&&(have===null||have.cv===2))return have;
+  if(have!==undefined&&(have===null||have.cv===3))return have;
   try{
     let tid=movieTmdbId(m);
     if(!tid){
@@ -282,7 +293,7 @@ async function tmdbMovieMeta(m){
       rating:d.vote_average?+d.vote_average.toFixed(1):null,
       genres:(d.genres||[]).map(g=>g.name).slice(0,3),
       overview:(d.overview||'').slice(0,420),runtime:d.runtime||null,
-      date:d.release_date||'',trailer:tr?tr.key:'',tmdbId:tid,cv:2,
+      date:d.release_date||'',trailer:tr?tr.key:'',tmdbId:tid,cv:3,coll:collOf(d),
       cast:(d.credits?.cast||[]).slice(0,14).map(c=>({n:c.name||'',c:c.character||'',pid:c.id,img:c.profile_path?`https://image.tmdb.org/t/p/w185${c.profile_path}`:''})),
       dir:dirList(d.credits?.crew)};
     S.prov['m'+m.id]=provPick(d['watch/providers']||{results:{}});

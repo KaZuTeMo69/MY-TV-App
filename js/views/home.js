@@ -46,6 +46,7 @@ function vHome(){
       <span class="pill amber tag">${fmtDate(up.air)}</span></a>`}).join('')}</div>`:''}
   <div class="sec"><h2>Recently watched</h2></div>
   <div class="row-scroll">${recent.map(posterCard).join('')||'<div class="empty">—</div>'}</div>
+  ${sagaRow()}
   ${favs.length?`<div class="sec"><h2>Favorites</h2><span class="all" onclick="goFavs()">See all</span></div>
   <div class="row-scroll">${favs.join('')}</div>`:''}`;
 }

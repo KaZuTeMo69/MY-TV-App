@@ -15,6 +15,8 @@ async function render(scroll=true){
   // the link decides only tv-or-movie and a numeric id; nothing else from the URL reaches the page
   else if(r==='preview'){const [t,pid]=arg.split('/');app.innerHTML=vPreview(t==='tv'?'tv':'movie',+pid||0)}
   else if(r==='person'){const [pid,mode]=arg.split('/');app.innerHTML=vPerson(+pid,mode||'')}
+  else if(r==='collection'){app.innerHTML=vColl('c'+(+arg||0))}
+  else if(r==='universe'){app.innerHTML=vColl('u'+_dec(arg))}
   else if(r==='list'||r==='shows'||r==='movies'){app.innerHTML=vList()}
   else if(r==='search'){app.innerHTML=vSearch()}
   else if(r==='gear'){app.innerHTML=vSettings();bindDrop()}

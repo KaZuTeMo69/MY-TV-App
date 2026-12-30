@@ -1,6 +1,7 @@
 /* Watchlog · Search screen and TMDB suggestions */
 let srchQ='',srchRes=[],srchBusy=false,_srchSeq=0,_srchT=null,srchSeg='all',SQ={genre:'all',time:'week'},suggCache={},suggLoading=false,suggErr=false;
-window.setSrchSeg=v=>{srchSeg=v;render(false);loadSugg()};
+// 'colls' (shown as Sagas) lists universes and collections instead of suggestions
+window.setSrchSeg=v=>{srchSeg=v;if(v==='colls'){srchQ='';srchRes=[]}render(false);loadSugg()};
 window.setSQ=(k,v)=>{SQ[k]=v;render(false);loadSugg()};
 const TIME_OPTS=[['week','Trending this week'],['popular','Popular'],['top','Top rated']];
 const suggKey=()=>`${srchSeg}:${SQ.time}`;
@@ -30,6 +31,7 @@ async function fetchSuggPage(page){
     more:page<Math.max(jm.total_pages||1,jt.total_pages||1)};
 }
 async function loadSugg(more=false){
+  if(srchSeg==='colls'){loadCollList();return}
   if(!S.keys.tmdb||srchQ||suggLoading)return;
   const key=suggKey();
   let c=suggCache[key];
@@ -54,6 +56,7 @@ function visSugg(){
   return {items,more:c.more};
 }
 function suggCards(){
+  if(srchSeg==='colls')return collList();
   const v=visSugg();
   if(!v)return !S.keys.tmdb?'<div class="empty">Add your TMDB key in Settings to see suggestions.</div>'
     :suggErr==='key'?'<div class="empty">TMDB didn\'t accept your key. Check it in Settings.</div>'
@@ -131,7 +134,7 @@ window.onSrchInput=v=>{
   clearTimeout(_srchT);
   const el=$('#srchres');
   if(v.length<2){_srchSeq++;srchRes=[];srchBusy=false;if(el)el.innerHTML=srchResults();if(!v)loadSugg();return}
-  if(srchSeg!=='all'){srchSeg='all';const seg=$('#srchseg');if(seg)seg.outerHTML=srchSegHtml()}
+  if(srchSeg!=='all'){srchSeg='all';const seg=$('#srchseg');if(seg)seg.outerHTML=srchSegHtml();const f=$('#srchfilters');if(f)f.style.display=''}
   _srchT=setTimeout(async()=>{
     // only the newest query may paint; a slow older response is dropped
     const seq=++_srchSeq;
@@ -157,12 +160,12 @@ window.clearSrch=()=>{
   onSrchInput('');
 };
 function srchSegHtml(){
-  return `<span id="srchseg" style="display:contents">${segSlider(srchSeg,'setSrchSeg')}</span>`;
+  return `<span id="srchseg" style="display:contents">${segSlider(srchSeg,'setSrchSeg',[['colls','Sagas']])}</span>`;
 }
 function vSearch(){
   setTimeout(loadSugg,50);
   return `<header class="hdr"><div class="name">Search</div>${srchSegHtml()}</header>
-  <div class="filters" style="margin-top:0">
+  <div class="filters" id="srchfilters" style="margin-top:0${srchSeg==='colls'?';display:none':''}">
     <select onchange="setSQ('time',this.value)">
       ${TIME_OPTS.map(([k,l])=>`<option value="${k}" ${SQ.time===k?'selected':''}>${l}</option>`).join('')}
     </select>

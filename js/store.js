@@ -46,7 +46,8 @@ let S = {
   tmdbMeta:{},
   prov:{},   // 's<tvdbId>' | 'm<movieId>' -> {v:2,r:{SA|EG|AE:{link,p:[{n,l}]}}} watch providers per region
   tmdbPosters:{},  // '#'+movieId -> poster url (tmdbMeta is keyed the same way)
+  colls:{},  // 'c<collectionId>' | 'u<universe slug>' -> titles of a collection/universe (see views/collection.js)
   loaded:false
 };
-const save = async ()=>{ for(const k of ['shows','watched','movies','epRatings','movieRatings','tvm','keys','tmdbPosters','prefs','tmdbMeta','prov']) await DB.set(k,S[k]); };
+const save = async ()=>{ for(const k of ['shows','watched','movies','epRatings','movieRatings','tvm','keys','tmdbPosters','prefs','tmdbMeta','prov','colls']) await DB.set(k,S[k]); };
 const saveOne = k => DB.set(k,S[k]);
