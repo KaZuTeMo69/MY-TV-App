@@ -20,7 +20,8 @@ async function loadPreview(type,id){
     overview:(d.overview||'').slice(0,420),
     trailer:tr?tr.key:'',
     cast:(d.credits?.cast||[]).slice(0,14).map(c=>({n:c.name||'',c:c.character||'',pid:c.id,img:c.profile_path?`https://image.tmdb.org/t/p/w185${c.profile_path}`:''})),
-    dir:type==='movie'?dirList(d.credits?.crew):[]
+    dir:type==='movie'?dirList(d.credits?.crew):[],
+    coll:type==='movie'?collOf(d):null
   };
   return prevCache[k];
 }
@@ -149,6 +150,7 @@ function vPreview(type,id){
     ${p.overview?`<div class="set" style="margin-top:16px"><h3>About</h3><p>${esc(p.overview)}</p></div>`:''}
     ${castRow(p.cast)}
     ${dirRow(p.dir)}
+    ${collLine(p.coll)}
   </div>`;
 }
 window.prevAdd=async(type,id)=>{

@@ -36,13 +36,13 @@ function migrate(){
     $('#app').innerHTML='<div class="empty"><div class="big">⚠</div>Storage is unavailable, so Watchlog can\'t open your library.<br>Private browsing, or storage blocked for this site, can cause this.</div>';
     return;
   }
-  for(const k of ['shows','watched','movies','epRatings','movieRatings','tvm','keys','tmdbPosters','prefs','tmdbMeta','prov']){
+  for(const k of ['shows','watched','movies','epRatings','movieRatings','tvm','keys','tmdbPosters','prefs','tmdbMeta','prov','colls']){
     const v=await DB.get(k);if(v)S[k]=v;
   }
   migrate();
   S.loaded=Object.keys(S.shows).length>0;
   if(!S.loaded)location.hash='#/gear';
-  else if(!['show','movie','preview','person'].includes(route().r))location.hash='#/home';
+  else if(!['show','movie','preview','person','collection','universe'].includes(route().r))location.hash='#/home';
   await render();
   document.addEventListener('touchstart',()=>{},{passive:true});
   if(S.loaded){backgroundMatch();if(S.keys.tmdb)setTimeout(providerMatch,4000)}

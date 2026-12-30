@@ -14,7 +14,7 @@ function vMovie(id){
   const m=S.movies[id];
   if(!m)return'<div class="empty">Movie not found.</div>';
   const meta=getMeta(m);
-  if(S.keys.tmdb&&(meta===undefined||(meta&&meta.cv!==2))&&!_metaTried.has(m.id)){
+  if(S.keys.tmdb&&(meta===undefined||(meta&&meta.cv!==3))&&!_metaTried.has(m.id)){
     _metaTried.add(m.id);tmdbMovieMeta(m).then(()=>bgRender())}
   const r=movieRating(m);
   const up=m.releaseDate&&m.releaseDate>=_today();
@@ -47,6 +47,7 @@ function vMovie(id){
     ${meta?.overview?`<div class="set" style="margin-top:16px"><h3>About</h3><p>${esc(meta.overview)}</p></div>`:''}
     ${castRow(meta?.cast)}
     ${dirRow(meta?.dir)}
+    ${collLine(meta?.coll)}
     ${!S.keys.tmdb?'<div class="set" style="margin-top:16px"><p>Add a free TMDB key in Settings to load poster, rating, genres and synopsis here.</p></div>':''}
     <button class="btn danger" style="width:100%;margin-top:16px" onclick="rmMovie(${jsa(id)})">Remove from library</button>
   </div>`;

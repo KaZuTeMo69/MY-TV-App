@@ -17,10 +17,12 @@ js/library.js         library lookups by TMDB id, adding titles
 js/import.js          TV Time zip / JSON backup import and export, backup reminder
 js/install.js         installable app: offline support and the Settings "Install app" section
 js/update.js          update checks, "Update available" banner, pull-to-refresh on Home
-js/views/*.js         one file per screen (home, list, show, movie, search, person, settings, stats)
+js/views/*.js         one file per screen (home, list, show, movie, search, person, settings, stats,
+                      collection)
                       plus common.js for shared cards and rows
 js/router.js          hash router and render loop
 js/main.js            startup: load data, migrations, background jobs
+js/universes.js       editable list of shared universes, shown under Search → Sagas
 js/lib/               JSZip and PapaParse (used by the TV Time import), kept here instead of a CDN
 sw.js                 service worker: keeps the app's files so it opens offline
 manifest.webmanifest  app name, colours and icons for "Add to Home Screen"

@@ -30,5 +30,6 @@ Each check prints ✓ or ✗. The last line gives the total.
 | `logic.js` | Progress counts, re-adding a show, TV Time zip import ids (incl. Arabic titles), ratings per title, Mark next, pull-to-refresh vs sideways swipes, owned titles opening your own page. |
 | `ops.js` | Typing isn't interrupted by background updates, failed saves are reported, TMDB key check, the app opens on a slow or offline connection. |
 | `regression.js` | Earlier features: every screen, watch links per region, season marking, rewatch/undo, import merge/replace, export, stats, backup reminder, update banner, pull-to-refresh. |
+| `collections.js` | Release order, watched / in My List / not added, progress, universes, Sagas list, "Continue the saga", no-key mode, reload, no render loops. |
 
 `lib.js` holds the shared helpers: a small local web server, the fake services and the ✓/✗ reporter.

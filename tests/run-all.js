@@ -1,6 +1,6 @@
 /* Runs every test file one after another and prints a total. Run: node tests/run-all.js */
 const {spawnSync}=require('child_process'),path=require('path');
-const files=['security','logic','ops','regression'];
+const files=['security','logic','ops','regression','collections'];
 let failed=[];
 for(const f of files){
   console.log(`\n=== ${f} ===`);
